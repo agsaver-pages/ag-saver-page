@@ -14,6 +14,9 @@ body{margin:0;background:#fff;color:#222;font-family:system-ui,-apple-system,"Se
 h1{color:#1B8A3C;text-align:center;font-size:28px;margin:6px 0 18px}
 input[type=text]{width:100%;padding:14px;border:2px solid #cfe8d6;border-radius:14px;font-size:16px;direction:ltr;text-align:left}
 input:focus{outline:none;border-color:#1B8A3C}
+.inp{position:relative}
+#clr{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:28px;height:28px;line-height:28px;text-align:center;border-radius:50%;background:#e6f2ea;color:#1B8A3C;cursor:pointer;font-size:14px}
+#url{padding-right:46px}
 .row{display:flex;gap:8px;margin-top:10px}
 button{flex:1;padding:14px;border-radius:14px;font-size:16px;border:2px solid #1B8A3C;background:#fff;color:#1B8A3C;font-family:inherit;cursor:pointer}
 button.fill{background:#1B8A3C;color:#fff}
@@ -36,7 +39,7 @@ img.th{width:100%;border-radius:10px;margin-bottom:10px;display:none}
 <body>
 <div class="wrap">
 <h1>A.G Saver</h1>
-<input type="text" id="url" placeholder="الصق رابط الفيديو هنا" autocomplete="off">
+<div class="inp"><input type="text" id="url" placeholder="الصق رابط الفيديو هنا" autocomplete="off"><span id="clr" role="button" aria-label="مسح" style="display:none">&#10005;</span></div>
 <div class="row"><button id="paste">لصق</button><button class="fill" id="check">فحص الرابط</button></div>
 
 <div class="card" id="yt">
@@ -68,20 +71,25 @@ let options = [];
 function ytId(u){let m=u.match(/^https?:\/\/(?:www\.|m\.|music\.)?youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/)([\w-]{6,})/i);if(m)return m[1];m=u.match(/^https?:\/\/youtu\.be\/([\w-]{6,})/i);return m?m[1]:null}
 function size(n){if(!n)return 'الحجم غير معروف';const mb=n/1048576;return mb>=1000?(mb/1024).toFixed(1)+' GB':(mb>=10?Math.round(mb):mb.toFixed(1))+' MB'}
 function say(t,err){const s=$('status');s.textContent=t;s.className=err?'err':''}
-function busy(on){$('bar').style.display=on?'block':'none';$('go').disabled=on;$('check').disabled=on}
+let tick=null,tbase='';
+function busy(on,msg){$('bar').style.display=on?'block':'none';$('go').disabled=on;$('check').disabled=on;clearInterval(tick);
+  if(on&&msg){tbase=msg;const t0=Date.now();say(msg);tick=setInterval(()=>say(tbase+' (مضى '+Math.floor((Date.now()-t0)/1000)+' ثانية...)'),1000)}}
+async function readJson(r){const t=await r.text();try{return JSON.parse(t)}catch(e){return null}}
 function link(t){const m=t.match(/https?:\/\/\S+/);return m?m[0]:t.trim()}
-$('paste').onclick=async()=>{try{$('url').value=link(await navigator.clipboard.readText());check()}catch(e){say('الصق الرابط يدويا في الخانة',true)}};
+$('paste').onclick=async()=>{try{$('url').value=link(await navigator.clipboard.readText());$('clr').style.display='block';check()}catch(e){say('الصق الرابط يدويا في الخانة',true)}};
 $('check').onclick=check;
-$('url').addEventListener('input',()=>{$('yt').style.display='none'});
+$('url').addEventListener('input',()=>{$('yt').style.display='none';$('clr').style.display=$('url').value?'block':'none'});
+$('clr').onclick=()=>{$('url').value='';$('clr').style.display='none';$('info').style.display='none';$('yt').style.display='none';say('');$('url').focus()};
 async function check(){
   const url=link($('url').value);
   $('info').style.display='none';$('yt').style.display='none';say('');
   if(!/^https?:\/\//i.test(url)){say('الصق رابط صحيح',true);return}
   if(ytId(url)){$('yt').style.display='block';return}
-  busy(true);say('جاري الفحص... لو السيرفر نايم ممكن ياخد دقيقة');
+  busy(true,'جاري الفحص... لو السيرفر نايم ممكن ياخد دقيقة');
   try{
     const r=await fetch(API+'/api/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url,cookies:''})});
-    const d=await r.json();
+    const d=await readJson(r);
+    if(!d){say('رد السيرفر مش بالشكل المتوقع (ممكن السيرفر لسه بيصحى). جرب تاني.',true);return}
     if(!r.ok){say(r.status>=500?'السيرفر فيه مشكلة دلوقتي، جرب تاني':(/login|sign in|cookies/i.test(d.error||'')?'الفيديو ده محتاج تسجيل دخول وغير متاح.':'لم أجد فيديو في الرابط ده.'),true);return}
     options=d.options||[];
     if(!options.length){say('لم أجد فيديو في الرابط ده.',true);return}
@@ -102,11 +110,11 @@ async function check(){
 $('go').onclick=async()=>{
   const url=link($('url').value);const sel=document.querySelector('input[name=q]:checked');
   if(!sel)return;const o=options[+sel.value];
-  busy(true);say('جاري تجهيز الملف على السيرفر... سيب الصفحة مفتوحة');
+  busy(true,'جاري تجهيز الملف على السيرفر... سيب الصفحة مفتوحة');
   try{
     const r=await fetch(API+'/api/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url,quality:o.id,start:'',end:'',cookies:''})});
     const ct=(r.headers.get('Content-Type')||'').toLowerCase();
-    if(!r.ok||ct.includes('application/json')||ct.includes('text/html')){let m=r.ok?'السيرفر رجّع رد غير متوقع':'السيرفر رفض الطلب ('+r.status+')';try{const j=await r.json();if(j&&j.error)m=j.error}catch(e){}say(m,true);return}
+    if(!r.ok||ct.includes('application/json')||ct.includes('text/html')){let m=r.ok?'السيرفر رجّع رد غير متوقع':'السيرفر رفض الطلب ('+r.status+')';try{const j=JSON.parse(await r.text());if(j&&j.error)m=j.error}catch(e){}say(m,true);return}
     const blob=await r.blob();
     const cd=r.headers.get('Content-Disposition')||'';let name='video.mp4';
     const m=cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)/i);if(m)try{name=decodeURIComponent(m[1])}catch(e){name=m[1]}
