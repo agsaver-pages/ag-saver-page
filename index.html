@@ -32,7 +32,9 @@ label.opt input{accent-color:#1B8A3C;width:20px;height:20px}
 .sz{color:#666;margin-inline-start:auto;direction:ltr}
 #status{margin-top:12px;font-size:15px;min-height:22px;line-height:1.7;white-space:pre-line}
 #status.err{color:#b3261e}
-img.th{width:100%;border-radius:10px;margin-bottom:10px;display:none}
+img.th{width:96px;height:96px;object-fit:cover;border-radius:10px;margin:0 0 8px 12px;float:right;display:none}
+#opts{clear:both}
+.big{background:#fff7e0;border:1px solid #f0dca0;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13px;color:#6b5200;display:none}
 .tr{display:flex;gap:8px;margin-top:10px}
 .tr input{flex:1;min-width:0;padding:10px;border:2px solid #cfe8d6;border-radius:12px;font-size:16px;direction:ltr;text-align:center}
 .tn{margin-top:6px;color:#667;font-size:12.5px;line-height:1.6}
@@ -70,9 +72,10 @@ img.th{width:100%;border-radius:10px;margin-bottom:10px;display:none}
 </div>
 
 <div class="card" id="info">
-  <img class="th" id="th" alt="">
+  <img class="th" id="th" alt="" onerror="this.style.display='none'">
   <div class="title" id="vt"></div>
   <div id="opts"></div>
+  <div class="big" id="big">تنبيه: في جودات حجمها كبير (أكتر من 300 ميجا). السيرفر المجاني ممكن يفشل فيها. الأصغر أضمن، أو استخدم التطبيق.</div>
   <div id="trimbox">
     <div class="title" style="margin-top:12px;font-size:15px">قص جزء من الفيديو (اختياري)</div>
     <div class="tr"><input type="text" id="t0" inputmode="numeric" placeholder="من (مثلا 0:10)" autocomplete="off"><input type="text" id="t1" inputmode="numeric" placeholder="إلى (مثلا 0:25)" autocomplete="off"></div>
@@ -147,6 +150,7 @@ async function check(){
       $('trimbox').style.display='block';
       $('vt').textContent=d.title||'';
       if(d.thumbnail){$('th').src=d.thumbnail;$('th').style.display='block'}else $('th').style.display='none';
+      $('big').style.display=options.some(o=>o.size>300*1048576)?'block':'none';
       const box=$('opts');box.innerHTML='';
       options.forEach((o,i)=>{
         const l=document.createElement('label');l.className='opt';
