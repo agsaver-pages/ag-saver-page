@@ -34,6 +34,7 @@ label.opt input{accent-color:#1B8A3C;width:20px;height:20px}
 #status.err{color:#b3261e}
 img.th{width:96px;height:96px;object-fit:cover;border-radius:10px;margin:0 0 8px 12px;float:right;display:none}
 #opts{clear:both}
+.job .cx{margin-top:8px;width:100%;padding:10px;border:2px solid #cfe8d6;border-radius:12px;background:#fff;color:#1B8A3C;font-size:15px;cursor:pointer}
 .big{background:#fff7e0;border:1px solid #f0dca0;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13px;color:#6b5200;display:none}
 .tr{display:flex;gap:8px;margin-top:10px}
 .tr input{flex:1;min-width:0;padding:10px;border:2px solid #cfe8d6;border-radius:12px;font-size:16px;direction:ltr;text-align:center}
@@ -199,16 +200,27 @@ function addJob(o){
   el.querySelector('b').textContent=o.title;
   $('jobs').prepend(el);
   const j={...o,el,pb:el.querySelector('.pb'),bar:el.querySelector('.pb i'),sm:el.querySelector('small')};
-  j.sm.textContent='في الانتظار...';queue.push(j);pump();
+  j.sm.textContent='في الانتظار...';queue.push(j);
+  const cx=document.createElement('button');cx.className='cx';cx.textContent='\u2715 إلغاء';j.cx=cx;
+  cx.onclick=()=>cancelJob(j);el.appendChild(cx);
+  pump();
+}
+function cancelJob(j){
+  j.cancelled=true;
+  const k=queue.indexOf(j);if(k>=0)queue.splice(k,1);
+  if(j.ac)j.ac.abort();
+  j.pb.style.display='none';j.sm.className='';j.sm.textContent='اتلغى.';if(j.cx)j.cx.remove();
 }
 function pump(){while(running<2&&queue.length){const j=queue.shift();running++;runJob(j).finally(()=>{running--;pump()})}}
-function fail(j,m){j.pb.style.display='none';j.sm.className='err';j.sm.textContent=m}
+function fail(j,m){if(j.cx)j.cx.remove();j.pb.style.display='none';j.sm.className='err';j.sm.textContent=m}
 async function runJob(j){
+  if(j.cancelled)return;
+  j.ac=new AbortController();
   const t0=Date.now();j.pb.className='pb ind';j.bar.style.width='';
   const tk=setInterval(()=>{if(!j.recv)j.sm.textContent='جاري تجهيز الملف على السيرفر... سيب الصفحة مفتوحة (مضى '+Math.floor((Date.now()-t0)/1000)+' ثانية)'},1000);
   j.sm.textContent='جاري تجهيز الملف على السيرفر... سيب الصفحة مفتوحة';
   try{
-    const r=await fetch(API+'/api/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:j.url,quality:j.quality,start:j.start||'',end:j.end||'',cookies:''})});
+    const r=await fetch(API+'/api/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:j.url,quality:j.quality,start:j.start||'',end:j.end||'',cookies:''}),signal:j.ac.signal});
     const ct=(r.headers.get('Content-Type')||'').toLowerCase();
     if(!r.ok||ct.includes('application/json')||ct.includes('text/html')){let m=r.ok?'السيرفر رجّع رد غير متوقع':'السيرفر رفض الطلب ('+r.status+')';try{const x=JSON.parse(await r.text());if(x&&x.error)m=x.error}catch(e){}fail(j,m);return}
     j.recv=0;const chunks=[];const rd=r.body.getReader();
@@ -221,6 +233,7 @@ async function runJob(j){
     const m=cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)/i);if(m)try{name=decodeURIComponent(m[1])}catch(e){name=m[1]}
     const href=URL.createObjectURL(blob);
     const a=document.createElement('a');a.href=href;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    if(j.cx)j.cx.remove();
     j.pb.style.display='none';j.bar.style.width='100%';j.sm.className='';
     j.sm.textContent='تم. اتحفظ باسم: '+name+' ('+mb(blob.size)+')';
     const row=document.createElement('div');row.className='row';
@@ -231,7 +244,7 @@ async function runJob(j){
     else{b2.textContent='\u2B07 حفظ تاني';b2.onclick=()=>{const q=document.createElement('a');q.href=href;q.download=name;document.body.appendChild(q);q.click();q.remove()}}
     row.appendChild(b1);row.appendChild(b2);j.el.appendChild(row);
     document.body.setAttribute('data-last',name+'|'+blob.size);
-  }catch(e){fail(j,'تعذر الوصول للسيرفر (النت أو السيرفر نايم). جرب تاني بعد دقيقة.')}
+  }catch(e){if(j.cancelled)return;fail(j,'تعذر الوصول للسيرفر (النت أو السيرفر نايم). جرب تاني بعد دقيقة.')}
   finally{clearInterval(tk)}
 }
 $('go').onclick=()=>{
