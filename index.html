@@ -108,6 +108,13 @@ img.th{width:96px;height:96px;object-fit:cover;border-radius:10px;margin:0 0 8px
 </div>
 </div>
 <script>
+function cleanTitle(t){
+  const p=t.split(/\s\|\s/).map(x=>x.trim());
+  if(p.length>1&&/views|reactions|مشاهدة|تفاعل/.test(p[0])&&p[0].length<60)p.shift();
+  if(p.length>1)p.pop();
+  const r=p.join(' ').replace(/#/g,'').replace(/\s+/g,' ').trim();
+  return r||t;
+}
 const API = 'https://ag-saver-app.onrender.com';
 const $ = id => document.getElementById(id);
 let options = [], infos = [];
@@ -148,7 +155,7 @@ async function check(){
       const d=await getInfo(url);
       options=d.options;$('t0').value='';$('t1').value='';
       $('trimbox').style.display='block';
-      $('vt').textContent=d.title||'';
+      $('vt').textContent=cleanTitle(d.title||'');
       if(d.thumbnail){$('th').src=d.thumbnail;$('th').style.display='block'}else $('th').style.display='none';
       $('big').style.display=options.some(o=>o.size>300*1048576)?'block':'none';
       const box=$('opts');box.innerHTML='';
