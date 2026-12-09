@@ -77,11 +77,6 @@ img.th{width:96px;height:96px;object-fit:cover;border-radius:10px;margin:0 0 8px
   <div class="title" id="vt"></div>
   <div id="opts"></div>
   <div class="big" id="big">تنبيه: في جودات حجمها كبير (أكتر من 300 ميجا). السيرفر المجاني ممكن يفشل فيها. الأصغر أضمن، أو استخدم التطبيق.</div>
-  <div id="trimbox">
-    <div class="title" style="margin-top:12px;font-size:15px">قص جزء من الفيديو (اختياري)</div>
-    <div class="tr"><input type="text" id="t0" inputmode="numeric" placeholder="من (مثلا 0:10)" autocomplete="off"><input type="text" id="t1" inputmode="numeric" placeholder="إلى (مثلا 0:25)" autocomplete="off"></div>
-    <div class="tn">سيب الخانتين فاضيين لتحميل الفيديو كله. القص بدون إعادة ضغط، فالبداية ممكن تيجي قبل وقتك بكام ثانية. لو القص مش متاح للمصدر هيفشل، جرب من غيره.</div>
-  </div>
   <div class="row"><button class="fill" id="go">&#11015; تحميل</button></div>
 </div>
 
@@ -133,7 +128,7 @@ function resetCards(){$('info').style.display='none';$('yt').style.display='none
 $('url').addEventListener('input',()=>{resetCards();autosize()});
 $('paste').onclick=async()=>{try{const t=await navigator.clipboard.readText();const l=links(t);$('url').value=l.length?l.join('\n'):t.trim();autosize();check()}catch(e){say('الصق الرابط يدويا في الخانة',true)}};
 $('check').onclick=check;
-$('clr').onclick=()=>{$('t0').value='';$('t1').value='';$('url').value='';autosize();resetCards();say('');$('url').focus()};
+$('clr').onclick=()=>{$('url').value='';autosize();resetCards();say('');$('url').focus()};
 function lock(on){$('check').disabled=on;$('go').disabled=on;$('goall').disabled=on}
 
 async function getInfo(url){
@@ -158,8 +153,7 @@ async function check(){
     lock(true);waiting(true,'جاري الفحص... لو السيرفر نايم ممكن ياخد دقيقة');
     try{
       const d=await getInfo(url);
-      options=d.options;$('t0').value='';$('t1').value='';
-      $('trimbox').style.display='block';
+      options=d.options;
       $('vt').textContent=cleanTitle(d.title||'');
       if(d.thumbnail){$('th').src=d.thumbnail;$('th').style.display='block'}else $('th').style.display='none';
       $('big').style.display=options.some(o=>o.size>300*1048576)?'block':'none';
@@ -220,7 +214,7 @@ async function runJob(j){
   const tk=setInterval(()=>{if(!j.recv)j.sm.textContent='جاري تجهيز الملف على السيرفر... سيب الصفحة مفتوحة (مضى '+Math.floor((Date.now()-t0)/1000)+' ثانية)'},1000);
   j.sm.textContent='جاري تجهيز الملف على السيرفر... سيب الصفحة مفتوحة';
   try{
-    const r=await fetch(API+'/api/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:j.url,quality:j.quality,start:j.start||'',end:j.end||'',cookies:''}),signal:j.ac.signal});
+    const r=await fetch(API+'/api/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:j.url,quality:j.quality,cookies:''}),signal:j.ac.signal});
     const ct=(r.headers.get('Content-Type')||'').toLowerCase();
     if(!r.ok||ct.includes('application/json')||ct.includes('text/html')){let m=r.ok?'السيرفر رجّع رد غير متوقع':'السيرفر رفض الطلب ('+r.status+')';try{const x=JSON.parse(await r.text());if(x&&x.error)m=x.error}catch(e){}fail(j,m);return}
     j.recv=0;const chunks=[];const rd=r.body.getReader();
@@ -250,10 +244,8 @@ async function runJob(j){
 $('go').onclick=()=>{
   const url=links($('url').value)[0];const sel=document.querySelector('input[name=q]:checked');
   if(!sel||!url)return;const o=options[+sel.value];
-  const t0=$('t0').value.trim(),t1=$('t1').value.trim(),TR=/^(\d{1,3}:)?\d{1,2}(:\d{1,2})?$/;
-  if((t0&&!TR.test(t0))||(t1&&!TR.test(t1))){say('اكتب الوقت هكذا: 90 أو 1:30',true);return}
   say('اتضاف للتحميل. تابعه تحت.');
-  addJob({url,title:$('vt').textContent||url,quality:o.id,start:t0,end:t1,expect:(t0||t1)?0:(o.size||0)});
+  addJob({url,title:$('vt').textContent||url,quality:o.id,expect:o.size||0});
 };
 $('goall').onclick=()=>{
   const q=document.querySelector('input[name=mq]:checked').value;
