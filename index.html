@@ -140,7 +140,8 @@ async function getInfo(url){
   const d=await readJson(r);
   if(!d)throw new Error('رد السيرفر مش بالشكل المتوقع (ممكن السيرفر لسه بيصحى). جرب تاني.');
   if(!r.ok)throw new Error(r.status>=500?'السيرفر فيه مشكلة دلوقتي، جرب تاني':(/login|sign in|cookies/i.test(d.error||'')?'الفيديو ده محتاج تسجيل دخول وغير متاح.':'لم أجد فيديو في الرابط ده.'));
-  if(!(d.options||[]).length)throw new Error('لم أجد فيديو في الرابط ده.');
+  d.options=(d.options||[]).filter(o=>{if(/audio/i.test(o.label))return true;const m=/(\d{3,4})p/.exec(o.label||'');if(!m)return true;const h=+m[1];return h>=144&&h<=1080});
+  if(!d.options.length)throw new Error('مفيش جودة بين 144 و1080 للفيديو ده.');
   return d;
 }
 let tick=null;
